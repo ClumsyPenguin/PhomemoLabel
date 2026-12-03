@@ -18,8 +18,16 @@ public sealed class UsbTransport : IPrinterTransport
     public const int Vid = 0x2E3C, Pid = 0x5750;
     public string Description => "USB (PM241-BT)";
 
+    /// <summary>
+    /// libusb is only usable on macOS/Linux. On Windows the usbprint driver owns the printer and libusb-1.0.dll
+    /// is absent. Never construct a UsbContext there: when its constructor throws DllNotFoundException, the
+    /// half-built object's finalizer later throws NullReferenceException on the GC thread and kills the process.
+    /// </summary>
+    public static bool IsSupported => !OperatingSystem.IsWindows();
+
     public static bool IsPresent()
     {
+        if (!IsSupported) return false;
         try
         {
             using var ctx = new UsbContext();
@@ -31,6 +39,7 @@ public sealed class UsbTransport : IPrinterTransport
 
     public Task SendAsync(byte[] data, CancellationToken ct = default) => Task.Run(() =>
     {
+        if (!IsSupported) throw new PlatformNotSupportedException("Direct USB (libusb) is not used on Windows; print through the Windows printer queue.");
         using var ctx = new UsbContext();
         using var dev = ctx.Find(new UsbDeviceFinder { Vid = Vid, Pid = Pid })
                         ?? throw new InvalidOperationException("PM241-BT not found on USB.");
