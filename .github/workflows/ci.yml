@@ -1,9 +1,13 @@
 name: ci
 
 on:
-  pull_request:
-  push:
-    branches-ignore: [main]   # main is built by the release workflow
+  pull_request:          # only PRs; main is built by the release workflow
+  workflow_dispatch:     # manual run from the Actions tab
+
+# A new push to the same PR cancels the run still going for the previous push.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -12,6 +16,8 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      VERSION: 0.0.0-ci.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -21,3 +27,31 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install libusb
       - run: dotnet build PhomemoLabel.csproj -c Release
+
+      # Package exactly like the release jobs, so a broken publish shows up on the PR, not on release day.
+      # The artifacts let a PR be tested as the real app.
+      - name: Package .app and .dmg (macOS)
+        if: runner.os == 'macOS'
+        run: build/package-macos.sh "$VERSION" osx-arm64
+      - name: Publish single-file exe (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          dotnet publish PhomemoLabel.csproj -c Release -r win-x64 --self-contained `
+            -p:Version=$env:VERSION -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -o artifacts/win
+          Copy-Item artifacts/win/PhomemoLabel.exe "artifacts/LabelStudio-$env:VERSION-windows-x64.exe"
+      - name: Smoke test (headless render)
+        shell: pwsh
+        run: |
+          dotnet run --project PhomemoLabel.csproj -c Release --no-build -- --render ci-render.png "M5 × 8\nHex nut" 100
+          if (-not (Test-Path ci-render.png)) { throw "render produced no PNG" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LabelStudio-${{ runner.os }}
+          path: |
+            artifacts/LabelStudio-*.dmg
+            artifacts/LabelStudio-*.exe
+            ci-render.png
+          if-no-files-found: error
+          retention-days: 14

@@ -1,16 +1,22 @@
 using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using PhomemoLabel.Printing;
+using PhomemoLabel.Printing.Platform;
 
 namespace PhomemoLabel;
 
 public partial class MainWindow : Window
 {
-    private sealed record Conn(string Label, BtDevice? Bt)
+    /// <summary>OS adapter (USB + Bluetooth). The window never checks the OS itself.</summary>
+    private static readonly IPrinterPlatform Platform = PrinterPlatform.Current;
+
+    /// <summary>A connection choice: a wired printer from the platform, or a Bluetooth device.</summary>
+    private sealed record Conn(string Label, BtDevice? Bt, WiredPrinter? Wired = null)
     {
         public bool IsUsb => Bt is null;
         public override string ToString() => Label;
@@ -41,8 +47,22 @@ public partial class MainWindow : Window
 
         TextInput.TextChanged += (_, _) => Changed();
         QrInput.TextChanged += (_, _) => Changed();
-        FontSlider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) { FontValue.Text = ((int)FontSlider.Value).ToString(); Changed(); } };
-        DensitySlider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) { DensityValue.Text = ((int)DensitySlider.Value).ToString(); Changed(); } };
+        FontSlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != RangeBase.ValueProperty)
+            {
+                return;
+            }
+            FontValue.Text = ((int)FontSlider.Value).ToString(); Changed();
+        };
+        DensitySlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != RangeBase.ValueProperty)
+            {
+                return;
+            }
+            DensityValue.Text = ((int)DensitySlider.Value).ToString(); Changed();
+        };
         WidthBox.ValueChanged += (_, _) => { SyncPresetFromSize(); Changed(); };
         HeightBox.ValueChanged += (_, _) => { SyncPresetFromSize(); Changed(); };
         GapBox.ValueChanged += (_, _) => Changed();
@@ -52,14 +72,20 @@ public partial class MainWindow : Window
         RotateCheck.IsCheckedChanged += (_, _) => Changed();
         EmphasizeCheck.IsCheckedChanged += (_, _) => Changed();
         FitCheck.IsCheckedChanged += (_, _) => { UpdateFitUi(); Changed(); };
-        ZoomSlider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) { ZoomValue.Text = $"{(int)ZoomSlider.Value}%"; Changed(); } };
-
+        ZoomSlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != RangeBase.ValueProperty)
+            {
+                return;
+            }
+            ZoomValue.Text = $"{(int)ZoomSlider.Value}%"; Changed();
+        };
         PresetBox.ItemsSource = Presets.Select(p => p.Name).Append(CustomPreset).ToList();
         PresetBox.SelectionChanged += (_, _) => ApplyPreset();
-
         foreach (var (btn, idx) in new[] { (AlignLeft, 0), (AlignCenter, 1), (AlignRight, 2) })
+        { 
             btn.Click += (_, _) => { SetAlign(idx); Changed(); };
-
+        }
         ConnectionBox.SelectionChanged += (_, _) => { UpdateStatusDot(); Changed(); };
         RefreshBtn.Click += (_, _) => RefreshUsb();
         ScanBtn.Click += async (_, _) => await ScanBluetoothAsync();
@@ -112,7 +138,10 @@ public partial class MainWindow : Window
 
     private void SaveState()
     {
-        if (_loading) return;
+        if (_loading)
+        {
+            return;
+        }
         var s = ReadSettings();
         _state.Text = s.Text; _state.QrText = s.QrText; _state.FontSize = s.FontSizePx;
         _state.Align = (int)s.Align; _state.Bold = s.Bold; _state.Rotate180 = s.Rotate180; _state.Emphasize = s.EmphasizeFirstLine; _state.Fit = s.FitToLabel; _state.Zoom = s.ZoomPercent;
@@ -122,6 +151,7 @@ public partial class MainWindow : Window
         {
             _state.UseBluetooth = !c.IsUsb;
             if (c.Bt is { } bt) { _state.BtAddress = bt.Address; _state.BtName = bt.Name; }
+            if (c.Wired is { Available: true } w) _state.PrinterName = w.Id;
         }
         SettingsStore.Save(_state);
     }
@@ -148,7 +178,7 @@ public partial class MainWindow : Window
     /// <summary>Fit mode: zoom controls size, the manual font size slider is disabled (and vice versa).</summary>
     private void UpdateFitUi()
     {
-        bool fit = FitCheck.IsChecked == true;
+        var fit = FitCheck.IsChecked == true;
         ZoomSlider.IsEnabled = fit;
         FontSlider.IsEnabled = !fit;
     }
@@ -207,7 +237,7 @@ public partial class MainWindow : Window
 
     private void RefreshUsb()
     {
-        _usbPresent = UsbTransport.IsPresent();
+        var usbConns = UsbConnections();
         var keepBt = ConnectionBox.Items.OfType<Conn>().Where(c => !c.IsUsb).ToList();
         if (keepBt.Count == 0 && !string.IsNullOrEmpty(_state.BtAddress))
             keepBt.Add(new Conn($"Bluetooth · {_state.BtName ?? _state.BtAddress}", new BtDevice(_state.BtAddress!, _state.BtName ?? "Printer", true)));
@@ -215,13 +245,23 @@ public partial class MainWindow : Window
         var wasLoading = _loading;
         _loading = true;
         ConnectionBox.Items.Clear();
-        ConnectionBox.Items.Add(new Conn(_usbPresent ? "USB · PM241-BT" : "USB · not detected", null));
+        foreach (var c in usbConns) ConnectionBox.Items.Add(c);
         foreach (var c in keepBt) ConnectionBox.Items.Add(c);
-        ConnectionBox.SelectedIndex = _state.UseBluetooth && keepBt.Count > 0 ? 1 : 0;
+        ConnectionBox.SelectedItem = _state.UseBluetooth && keepBt.Count > 0
+            ? keepBt[0]
+            : usbConns.FirstOrDefault(c => c.Wired?.Id == _state.PrinterName) ?? usbConns.FirstOrDefault();
         _loading = wasLoading;
 
         UpdateStatusDot();
         SetStatus(_usbPresent ? "USB printer detected." : "USB printer not detected.", _usbPresent ? Severity.Ok : Severity.Warn);
+    }
+
+    /// <summary>Wired printers from the OS adapter (macOS: the libusb device; Windows: printer queues, label printer first).</summary>
+    private List<Conn> UsbConnections()
+    {
+        var printers = Platform.Wired.List();
+        _usbPresent = printers.Any(p => p.Detected);
+        return printers.Select(p => new Conn(p.Label, null, p)).ToList();
     }
 
     /// <summary>If the remembered Bluetooth printer is reachable, switch to it; otherwise stay on the current connection.</summary>
@@ -231,21 +271,23 @@ public partial class MainWindow : Window
         var bt = ConnectionBox.Items.OfType<Conn>().FirstOrDefault(c => c.Bt?.Address == _state.BtAddress);
         if (bt is null) return;
         SetStatus($"Checking Bluetooth printer {bt.Bt!.Name}…", Severity.Info);
-        if (await BluetoothTransport.IsAvailableAsync(_state.BtAddress))
+        if (await Platform.Bluetooth.IsAvailableAsync(_state.BtAddress))
         {
             ConnectionBox.SelectedItem = bt;
             SetStatus($"Bluetooth printer {bt.Bt.Name} available, selected.", Severity.Ok);
         }
         else
+        {
             SetStatus("Bluetooth printer not reachable, using USB.", Severity.Warn);
+        }
     }
 
     private void UpdateStatusDot()
     {
-        string key = ConnectionBox.SelectedItem switch
+        var key = ConnectionBox.SelectedItem switch
         {
-            Conn { IsUsb: true } => _usbPresent ? "OkColor" : "ErrColor",
-            Conn { Bt: { Paired: true } } => "OkColor",
+            Conn { Wired: { } w } => w.Detected ? "OkColor" : w.Available ? "WarnColor" : "ErrColor",
+            Conn { Bt.Paired: true } => "OkColor",
             Conn { Bt: not null } => "WarnColor",
             _ => "IdleColor",
         };
@@ -259,12 +301,13 @@ public partial class MainWindow : Window
         SetStatus("Scanning Bluetooth (~10 s)…", Severity.Info);
         try
         {
-            var devices = await BluetoothTransport.ScanAsync();
-            var usb = ConnectionBox.Items.OfType<Conn>().First(c => c.IsUsb);
+            var devices = await Platform.Bluetooth.ScanAsync();
+            var usbConns = ConnectionBox.Items.OfType<Conn>().Where(c => c.IsUsb).ToList();
+            var usb = ConnectionBox.SelectedItem is Conn { IsUsb: true } sel ? sel : usbConns.FirstOrDefault();
             _loading = true;
             ConnectionBox.Items.Clear();
-            ConnectionBox.Items.Add(usb);
-            static bool Likely(BtDevice d) => d.Name.Contains("241") || d.Name.StartsWith("QR");
+            foreach (var c in usbConns) ConnectionBox.Items.Add(c);
+            static bool Likely(BtDevice d) => d.LooksLikeLabelPrinter;
             foreach (var d in devices.OrderByDescending(Likely).ThenBy(d => d.Name))
                 ConnectionBox.Items.Add(new Conn($"Bluetooth · {d.Name}{(d.Paired ? "" : "  (not paired)")}", d));
             var likely = ConnectionBox.Items.OfType<Conn>().FirstOrDefault(c => c.Bt is { } b && Likely(b));
@@ -286,7 +329,7 @@ public partial class MainWindow : Window
         SetStatus($"Pairing with {bt.Name}…", Severity.Info);
         try
         {
-            await BluetoothTransport.PairAsync(bt.Address);
+            await Platform.Bluetooth.PairAsync(bt.Address);
             var idx = ConnectionBox.SelectedIndex;
             _loading = true;
             ConnectionBox.Items[idx] = new Conn($"Bluetooth · {bt.Name}", bt with { Paired = true });
@@ -350,7 +393,7 @@ public partial class MainWindow : Window
             s.Text = row.Text; s.QrText = row.Qr; s.Copies = row.Copies;
             ms.Write(Tspl.BuildJob(s, LabelRenderer.Render(s)));
         }
-        int total = list.Sum(r => r.Copies);
+        var total = list.Sum(r => r.Copies);
         await SendAsync(transport, ms.ToArray(), $"Printing {list.Count} labels ({total} total) via {transport.Description}…", $"Batch sent: {total} labels.");
     }
 
@@ -358,8 +401,8 @@ public partial class MainWindow : Window
 
     private IPrinterTransport? CurrentTransport() => ConnectionBox.SelectedItem switch
     {
-        Conn { IsUsb: true } => new UsbTransport(),
-        Conn { Bt: { } bt } => new BluetoothTransport(bt.Address),
+        Conn { Wired: { } w } => Platform.Wired.Open(w),
+        Conn { Bt: { } bt } => Platform.Bluetooth.Open(bt.Address),
         _ => null,
     };
 
@@ -401,7 +444,7 @@ public partial class MainWindow : Window
     private void SetStatus(string msg, Severity sev)
     {
         StatusText.Text = msg;
-        string? key = sev switch { Severity.Ok => "OkColor", Severity.Warn => "WarnColor", Severity.Error => "ErrColor", _ => null };
+        var key = sev switch { Severity.Ok => "OkColor", Severity.Warn => "WarnColor", Severity.Error => "ErrColor", _ => null };
         if (key is not null && this.TryFindResource(key, ActualThemeVariant, out var res) && res is Color col)
             StatusText.Foreground = new SolidColorBrush(col);
         else

@@ -16,10 +16,10 @@ public static class CsvLabels
     {
         var lines = csv.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         var first = lines.FirstOrDefault(l => l.Trim().Length > 0) ?? "";
-        char sep = first.Count(c => c == ';') > first.Count(c => c == ',') ? ';' : ',';
+        var sep = first.Count(c => c == ';') > first.Count(c => c == ',') ? ';' : ',';
 
         var rows = new List<LabelRow>();
-        bool firstRow = true;
+        var firstRow = true;
         foreach (var record in SplitRecords(csv, sep))
         {
             if (record.All(string.IsNullOrWhiteSpace)) continue;
@@ -29,7 +29,7 @@ public static class CsvLabels
                 if (record[0].Trim().Equals("line1", StringComparison.OrdinalIgnoreCase)) continue; // header
             }
             string Get(int i) => i < record.Count ? record[i].Trim() : "";
-            int copies = int.TryParse(Get(3), out var n) && n > 0 ? Math.Min(n, 99) : 1;
+            var copies = int.TryParse(Get(3), out var n) && n > 0 ? Math.Min(n, 99) : 1;
             rows.Add(new LabelRow(Get(0), Get(1), Get(2), copies));
         }
         return rows;
@@ -40,10 +40,10 @@ public static class CsvLabels
     {
         var rec = new List<string>();
         var sb = new StringBuilder();
-        bool quoted = false;
-        for (int i = 0; i < text.Length; i++)
+        var quoted = false;
+        for (var i = 0; i < text.Length; i++)
         {
-            char c = text[i];
+            var c = text[i];
             if (quoted)
             {
                 if (c == '"' && i + 1 < text.Length && text[i + 1] == '"') { sb.Append('"'); i++; }
@@ -52,7 +52,7 @@ public static class CsvLabels
             }
             else if (c == '"') quoted = true;
             else if (c == sep) { rec.Add(sb.ToString()); sb.Clear(); }
-            else if (c == '\n' || c == '\r')
+            else if (c is '\n' or '\r')
             {
                 if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
                 rec.Add(sb.ToString()); sb.Clear();
@@ -60,6 +60,13 @@ public static class CsvLabels
             }
             else sb.Append(c);
         }
-        if (sb.Length > 0 || rec.Count > 0) { rec.Add(sb.ToString()); yield return rec; }
+
+        if (sb.Length <= 0 && rec.Count <= 0)
+        {
+            yield break;
+        }
+        
+        rec.Add(sb.ToString()); 
+        yield return rec;
     }
 }
