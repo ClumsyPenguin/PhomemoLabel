@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace PhomemoLabel;
 
-/// <summary>Remembered between launches (~/Library/Application Support/PhomemoLabel/settings.json on macOS).</summary>
+/// <summary>Remembered between launches (~/Library/Application Support/PhomemoLabel/settings.json on macOS, %AppData%\PhomemoLabel\settings.json on Windows).</summary>
 public sealed class AppState
 {
     public string Text { get; set; } = "Hello\nPM-241-BT";
@@ -23,6 +23,8 @@ public sealed class AppState
     public string? BtAddress { get; set; }
     public string? BtName { get; set; }
     public bool UseBluetooth { get; set; }
+    /// <summary>Windows only: the printer queue last used for USB printing.</summary>
+    public string? PrinterName { get; set; }
 }
 
 public static class SettingsStore

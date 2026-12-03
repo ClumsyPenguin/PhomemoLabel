@@ -1,4 +1,5 @@
 using Avalonia;
+using PhomemoLabel.Printing.Platform;
 
 namespace PhomemoLabel;
 
@@ -22,22 +23,44 @@ internal static class Program
         }
         if (args.Contains("--print-test"))
         {
-            var bi = Array.IndexOf(args, "--bt");
-            Printing.IPrinterTransport transport = bi >= 0 && bi + 1 < args.Length
-                ? new Printing.BluetoothTransport(args[bi + 1])
-                : new Printing.UsbTransport();
+            var platform = PrinterPlatform.Current;
+            var bt = ArgAfter(args, "--bt");
+            var name = ArgAfter(args, "--printer");
+            IPrinterTransport transport;
+            if (bt is not null) transport = platform.Bluetooth.Open(bt);
+            else
+            {
+                var printers = platform.Wired.List();
+                var wired = name is not null
+                    ? printers.FirstOrDefault(p => p.Id == name) ?? throw new InvalidOperationException($"No printer \"{name}\". Have: {string.Join(", ", printers.Select(p => p.Id))}")
+                    : printers.FirstOrDefault(p => p.Detected) ?? throw new InvalidOperationException("Label printer not detected on USB (Windows: pass --printer NAME).");
+                transport = platform.Wired.Open(wired);
+            }
             return PrintTestAsync(transport).GetAwaiter().GetResult();
+        }
+        if (args.Contains("--list"))
+        {
+            var platform = PrinterPlatform.Current;
+            Console.WriteLine($"Platform: {platform.Name}");
+            foreach (var p in platform.Wired.List()) Console.WriteLine($"  wired  {p.Label}{(p.Detected ? "  [label printer]" : "")}");
+            return 0;
         }
         if (args.Contains("--bt-scan"))
         {
-            foreach (var d in Printing.BluetoothTransport.ScanAsync().GetAwaiter().GetResult()) Console.WriteLine(d);
+            foreach (var d in PrinterPlatform.Current.Bluetooth.ScanAsync().GetAwaiter().GetResult()) Console.WriteLine(d);
             return 0;
         }
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
-    /// <summary>Headless test: one label (USB by default, or --bt ADDRESS), asymmetric so orientation is visible.</summary>
-    private static async Task<int> PrintTestAsync(Printing.IPrinterTransport transport)
+    private static string? ArgAfter(string[] args, string flag)
+    {
+        var i = Array.IndexOf(args, flag);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+
+    /// <summary>Headless test: one label (USB by default, --printer NAME, or --bt ADDRESS), asymmetric so orientation is visible.</summary>
+    private static async Task<int> PrintTestAsync(IPrinterTransport transport)
     {
         var s = new Printing.LabelSettings { Text = "TOP-LEFT\nPM-241-BT\n50x30 mm", QrText = "https://example.com", Align = Printing.TextAlign.Left, FontSizePx = 36 };
         var job = Printing.Tspl.BuildJob(s, Printing.LabelRenderer.Render(s));
