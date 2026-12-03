@@ -1,0 +1,183 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PhomemoLabel.MainWindow"
+        Title="Label Studio · Phomemo PM-241-BT"
+        Width="1120" Height="780" MinWidth="900" MinHeight="640"
+        Background="{DynamicResource AppBg}">
+
+  <Grid RowDefinitions="Auto,*,Auto">
+
+    <!-- ===== Header ===== -->
+    <Border Grid.Row="0" Classes="card" CornerRadius="0" BorderThickness="0,0,0,1" Padding="20,12">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="1" VerticalAlignment="Center">
+          <TextBlock Text="Label Studio" FontSize="18" FontWeight="SemiBold"/>
+          <TextBlock Text="Phomemo PM-241-BT · 203 dpi thermal" Classes="label"/>
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="{DynamicResource IdleColor}" VerticalAlignment="Center"/>
+          <ComboBox x:Name="ConnectionBox" MinWidth="280"/>
+          <Button x:Name="RefreshBtn" Content="Refresh" ToolTip.Tip="Re-detect the USB printer"/>
+          <Button x:Name="ScanBtn" Content="Scan Bluetooth" ToolTip.Tip="Look for nearby printers (~10 s)"/>
+          <Button x:Name="PairBtn" Content="Pair" ToolTip.Tip="Pair the selected Bluetooth printer"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ===== Body ===== -->
+    <Grid Grid.Row="1" ColumnDefinitions="380,*">
+
+      <!-- Sidebar -->
+      <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="14" Margin="20,20,14,28">
+
+          <Border Classes="card">
+            <StackPanel Spacing="10">
+              <TextBlock Text="CONTENT" Classes="section" Margin="0"/>
+              <TextBox x:Name="TextInput" AcceptsReturn="True" Height="96" TextWrapping="Wrap"
+                       Watermark="Label text (one or more lines)"/>
+              <TextBox x:Name="QrInput" Watermark="QR code content (leave empty for none)"/>
+              <Button x:Name="ImportBtn" Content="Import CSV…" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                      ToolTip.Tip="Columns: line1, line2, qr, copies (header optional)"/>
+            </StackPanel>
+          </Border>
+
+          <Border x:Name="BatchCard" Classes="card" IsVisible="False">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="BatchTitle" Text="BATCH" Classes="section" Margin="0" VerticalAlignment="Center"/>
+                <Button x:Name="BatchClearBtn" Grid.Column="1" Content="Clear" Padding="8,2" FontSize="11"/>
+              </Grid>
+              <ListBox x:Name="BatchList" Height="190"/>
+              <Button x:Name="PrintAllBtn" Content="Print all" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="12">
+              <TextBlock Text="TYPOGRAPHY" Classes="section" Margin="0"/>
+              <CheckBox x:Name="FitCheck" Content="Fit text to label" IsChecked="True"/>
+              <StackPanel Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Zoom" Classes="label"/>
+                  <TextBlock x:Name="ZoomValue" Grid.Column="1" Classes="value" Text="100%"/>
+                </Grid>
+                <Slider x:Name="ZoomSlider" Minimum="30" Maximum="100" Value="100" SmallChange="1" LargeChange="10"/>
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Maximum font size (headline)" Classes="label"/>
+                  <TextBlock x:Name="FontValue" Grid.Column="1" Classes="value" Text="40"/>
+                </Grid>
+                <Slider x:Name="FontSlider" Minimum="8" Maximum="200" Value="72" SmallChange="1" LargeChange="8"/>
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Text="Alignment" Classes="label"/>
+                <Grid ColumnDefinitions="*,*,*">
+                  <ToggleButton x:Name="AlignLeft" Classes="seg" Content="Left"/>
+                  <ToggleButton x:Name="AlignCenter" Grid.Column="1" Classes="seg" Content="Center"/>
+                  <ToggleButton x:Name="AlignRight" Grid.Column="2" Classes="seg" Content="Right"/>
+                </Grid>
+              </StackPanel>
+              <WrapPanel>
+                <CheckBox x:Name="BoldCheck" Content="Bold" Margin="0,0,20,0"/>
+                <CheckBox x:Name="RotateCheck" Content="Rotate 180°" Margin="0,0,20,0"/>
+                <CheckBox x:Name="EmphasizeCheck" Content="Large first line" IsChecked="True"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="12">
+              <TextBlock Text="MEDIA" Classes="section" Margin="0"/>
+              <StackPanel Spacing="4">
+                <TextBlock Text="Label size" Classes="label"/>
+                <ComboBox x:Name="PresetBox" HorizontalAlignment="Stretch"/>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Width (mm)" Classes="label"/>
+                  <NumericUpDown x:Name="WidthBox" Minimum="10" Maximum="108" Value="50" FormatString="0.#"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4">
+                  <TextBlock Text="Height (mm)" Classes="label"/>
+                  <NumericUpDown x:Name="HeightBox" Minimum="5" Maximum="300" Value="30" FormatString="0.#"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="4">
+                  <TextBlock Text="Gap (mm)" Classes="label"/>
+                  <NumericUpDown x:Name="GapBox" Minimum="0" Maximum="10" Value="3" FormatString="0.#"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock Text="Gap 0 = continuous roll." Classes="label"/>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="12">
+              <TextBlock Text="OUTPUT" Classes="section" Margin="0"/>
+              <StackPanel Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Darkness" Classes="label"/>
+                  <TextBlock x:Name="DensityValue" Grid.Column="1" Classes="value" Text="8"/>
+                </Grid>
+                <Slider x:Name="DensitySlider" Minimum="0" Maximum="15" Value="8" TickFrequency="1" IsSnapToTickEnabled="True"/>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="Vertical offset (mm)" Classes="label"/>
+                  <TextBlock Text="+ moves the print down, − up" Classes="label" FontSize="11"/>
+                </StackPanel>
+                <NumericUpDown x:Name="OffsetYBox" Grid.Column="1" Width="130" Minimum="-10" Maximum="10" Increment="0.5"
+                               Value="0" FormatString="+0.0;-0.0;0.0"/>
+              </Grid>
+              <Button x:Name="CalibrateBtn" Content="Calibrate gap sensor (feeds labels)" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"/>
+            </StackPanel>
+          </Border>
+
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Preview -->
+      <Grid Grid.Column="1" Margin="10,20,20,20" RowDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="*,Auto" Margin="2,0,2,10">
+          <TextBlock Text="PREVIEW" Classes="section" Margin="0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="PreviewInfo" Grid.Column="1" Classes="label" VerticalAlignment="Center"/>
+        </Grid>
+
+        <Border Grid.Row="1" Background="{DynamicResource Canvas}" CornerRadius="10" Padding="32"
+                BorderBrush="{DynamicResource CardBorder}" BorderThickness="1">
+          <Viewbox Stretch="Uniform" StretchDirection="Both">
+            <Border x:Name="Paper" Background="White" CornerRadius="3" BoxShadow="0 8 28 0 #40000000">
+              <Image x:Name="PreviewImage" RenderOptions.BitmapInterpolationMode="None"/>
+            </Border>
+          </Viewbox>
+        </Border>
+
+        <Border Grid.Row="2" Classes="card" Margin="0,14,0,0" Padding="14,12">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="Copies" Classes="label" VerticalAlignment="Center"/>
+              <NumericUpDown x:Name="CopiesBox" Minimum="1" Maximum="99" Value="1" FormatString="0" Width="120"/>
+            </StackPanel>
+            <TextBlock x:Name="JobInfo" Grid.Column="1" Classes="label" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"/>
+            <Button x:Name="PrintBtn" Grid.Column="2" Content="Print label" Classes="accent"
+                    FontWeight="SemiBold" Padding="32,10" MinWidth="160" HorizontalContentAlignment="Center"/>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <!-- ===== Status bar ===== -->
+    <Border Grid.Row="2" Classes="card" CornerRadius="0" BorderThickness="0,1,0,0" Padding="20,6">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+        <ProgressBar x:Name="Busy" IsIndeterminate="True" IsVisible="False" Width="80" Height="4" VerticalAlignment="Center"/>
+        <TextBlock x:Name="StatusText" Grid.Column="1" Classes="label" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" Text="Ready"/>
+        <Button x:Name="LogBtn" Grid.Column="2" Content="Activity log" Padding="8,2" FontSize="11"/>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

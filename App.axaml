@@ -1,0 +1,77 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PhomemoLabel.App"
+             RequestedThemeVariant="Default">
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <Color x:Key="AppBgColor">#F4F5F7</Color>
+          <Color x:Key="CardBgColor">#FFFFFF</Color>
+          <Color x:Key="CardBorderColor">#E3E5EA</Color>
+          <Color x:Key="TextMutedColor">#6B7280</Color>
+          <Color x:Key="CanvasColor">#E9EBEF</Color>
+          <Color x:Key="OkColor">#16A34A</Color>
+          <Color x:Key="WarnColor">#D97706</Color>
+          <Color x:Key="ErrColor">#DC2626</Color>
+          <Color x:Key="IdleColor">#9CA3AF</Color>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <Color x:Key="AppBgColor">#16181D</Color>
+          <Color x:Key="CardBgColor">#1F2229</Color>
+          <Color x:Key="CardBorderColor">#2E323B</Color>
+          <Color x:Key="TextMutedColor">#9AA1AE</Color>
+          <Color x:Key="CanvasColor">#101216</Color>
+          <Color x:Key="OkColor">#34D399</Color>
+          <Color x:Key="WarnColor">#FBBF24</Color>
+          <Color x:Key="ErrColor">#F87171</Color>
+          <Color x:Key="IdleColor">#6B7280</Color>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <SolidColorBrush x:Key="AppBg" Color="{DynamicResource AppBgColor}"/>
+      <SolidColorBrush x:Key="CardBg" Color="{DynamicResource CardBgColor}"/>
+      <SolidColorBrush x:Key="CardBorder" Color="{DynamicResource CardBorderColor}"/>
+      <SolidColorBrush x:Key="TextMuted" Color="{DynamicResource TextMutedColor}"/>
+      <SolidColorBrush x:Key="Canvas" Color="{DynamicResource CanvasColor}"/>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="14"/>
+    </Style>
+
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+      <Setter Property="Margin" Value="0,0,0,10"/>
+    </Style>
+
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    </Style>
+
+    <Style Selector="TextBlock.value">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+    </Style>
+
+    <Style Selector="ToggleButton.seg">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Padding" Value="0,6"/>
+    </Style>
+  </Application.Styles>
+</Application>

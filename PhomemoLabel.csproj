@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.0.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.0.0" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.0" />
+    <PackageReference Include="LibUsbDotNet" Version="3.0.224" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+  <!-- LibUsbDotNet ships no macOS native lib: copy Homebrew libusb (brew install libusb) next to the exe. -->
+  <ItemGroup Condition="Exists('/opt/homebrew/opt/libusb/lib/libusb-1.0.dylib')">
+    <None Include="/opt/homebrew/opt/libusb/lib/libusb-1.0.dylib" Link="libusb-1.0.dylib" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Swift helper for classic Bluetooth (IOBluetooth RFCOMM). macOS only. -->
+  <Target Name="BuildBtBridge" BeforeTargets="Build" Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$(OS)' != 'Windows_NT'"
+          Inputs="Native/btbridge.swift" Outputs="$(OutDir)btbridge">
+    <MakeDir Directories="$(OutDir)" />
+    <Exec Command="swiftc -O Native/btbridge.swift -o &quot;$(OutDir)btbridge&quot;" />
+  </Target>
+
+</Project>
