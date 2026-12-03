@@ -5,9 +5,17 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Overridden at release time: dotnet publish -p:Version=x.y.z -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
+    <AssemblyName>PhomemoLabel</AssemblyName>
+    <ApplicationIcon>assets/icon.ico</ApplicationIcon>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="assets/icon-256.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.0.0" />

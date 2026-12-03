@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="PhomemoLabel.MainWindow"
         Title="Label Studio · Phomemo PM-241-BT"
+        Icon="avares://PhomemoLabel/assets/icon-256.png"
         Width="1120" Height="780" MinWidth="900" MinHeight="640"
         Background="{DynamicResource AppBg}">
 
@@ -36,8 +37,8 @@
             <StackPanel Spacing="10">
               <TextBlock Text="CONTENT" Classes="section" Margin="0"/>
               <TextBox x:Name="TextInput" AcceptsReturn="True" Height="96" TextWrapping="Wrap"
-                       Watermark="Label text (one or more lines)"/>
-              <TextBox x:Name="QrInput" Watermark="QR code content (leave empty for none)"/>
+                       PlaceholderText="Label text (one or more lines)"/>
+              <TextBox x:Name="QrInput" PlaceholderText="QR code content (leave empty for none)"/>
               <Button x:Name="ImportBtn" Content="Import CSV…" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                       ToolTip.Tip="Columns: line1, line2, qr, copies (header optional)"/>
             </StackPanel>

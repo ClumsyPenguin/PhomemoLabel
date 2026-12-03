@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -22,6 +23,9 @@ public partial class MainWindow : Window
     ];
     private const string CustomPreset = "Custom";
 
+    private static string AppVersion =>
+        typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "dev";
+
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly List<string> _history = [];
     private AppState _state = new();
@@ -31,6 +35,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Title = $"Label Studio {AppVersion} · Phomemo PM-241-BT";
 
         _debounce.Tick += (_, _) => { _debounce.Stop(); RefreshPreview(); SaveState(); };
 

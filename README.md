@@ -1,4 +1,6 @@
-# Label Studio for Phomemo PM-241-BT
+<p align="center"><img src="assets/icon-256.png" width="128" alt="Label Studio logo"></p>
+
+<h1 align="center">Label Studio for Phomemo PM-241-BT</h1>
 
 A desktop app for designing and printing labels on a **Phomemo PM-241-BT** thermal label printer, over **USB** or **classic Bluetooth**. Built with [Avalonia](https://avaloniaui.net/) 12 on .NET 11.
 
@@ -16,7 +18,14 @@ A desktop app for designing and printing labels on a **Phomemo PM-241-BT** therm
 - **Remembered settings** between launches
 - Light and dark theme
 
-## Requirements
+## Download
+
+Grab the latest build from the [Releases](https://github.com/ClumsyPenguin/PhomemoLabel/releases) page:
+
+- **macOS (Apple Silicon):** `LabelStudio-<version>-macos-arm64.dmg`. The app is not notarized yet, so the first time, right-click it and choose **Open**.
+- **Windows:** `LabelStudio-<version>-windows-x64.exe` (portable, no installer). Windows support is in progress; see [CLAUDE.md](CLAUDE.md).
+
+## Requirements (building from source)
 
 - macOS with the .NET 11 SDK
 - Xcode command line tools (`swiftc`, used to build the Bluetooth helper)
@@ -100,6 +109,18 @@ examples/                     sample CSV
 | Faint print | Raise **Darkness** |
 
 Settings are stored in `~/Library/Application Support/PhomemoLabel/settings.json`.
+
+## Releases
+
+Versions follow [Semantic Versioning](https://semver.org/) and are automated with [release-please](https://github.com/googleapis/release-please):
+
+1. Commit to `main` using [Conventional Commits](https://www.conventionalcommits.org/): `fix:` bumps the patch version, `feat:` the minor version, and `feat!:` or a `BREAKING CHANGE:` footer the major version (while below 1.0.0, breaking changes bump the minor).
+2. release-please keeps a "release PR" open with the next version and `CHANGELOG.md`.
+3. Merging that PR creates the tag and GitHub release; the workflow then builds the `.dmg` and `.exe` and attaches them. A Linux build is planned.
+
+Build a macOS package locally with `build/package-macos.sh <version>`.
+
+The logo source is `assets/icon.svg`.
 
 ## License
 

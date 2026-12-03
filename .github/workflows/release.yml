@@ -1,0 +1,90 @@
+name: release
+
+# Conventional commits on main -> release-please keeps a "release PR" open with the next
+# semantic version + changelog. Merging that PR tags the release; the jobs below then build
+# the installers and attach them to it.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+      version: ${{ steps.rp.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: rp
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  # Also build on every main push so a broken main is noticed before a release.
+  build-check:
+    if: needs.release-please.outputs.release_created != 'true'
+    needs: release-please
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - if: runner.os == 'macOS'
+        run: brew install libusb
+      - run: dotnet build PhomemoLabel.csproj -c Release
+
+  macos:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: macos-latest   # Apple Silicon
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - run: brew install libusb
+      - name: Package .app and .dmg
+        run: build/package-macos.sh "${{ needs.release-please.outputs.version }}" osx-arm64
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" artifacts/LabelStudio-*.dmg --clobber
+
+  windows:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Publish single-file exe
+        shell: pwsh
+        run: |
+          $v = "${{ needs.release-please.outputs.version }}"
+          dotnet publish PhomemoLabel.csproj -c Release -r win-x64 --self-contained `
+            -p:Version=$v -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -o artifacts/win
+          Copy-Item artifacts/win/PhomemoLabel.exe "artifacts/LabelStudio-$v-windows-x64.exe"
+      - name: Upload to release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" (Get-ChildItem artifacts/LabelStudio-*.exe) --clobber
+
+  # linux:   (future) ubuntu-latest, `dotnet publish -r linux-x64`, package as AppImage, upload like above.

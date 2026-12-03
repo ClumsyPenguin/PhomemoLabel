@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Label Studio</string>
+  <key>CFBundleDisplayName</key><string>Label Studio</string>
+  <key>CFBundleIdentifier</key><string>io.github.clumsypenguin.labelstudio</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleExecutable</key><string>PhomemoLabel</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>__VERSION__</string>
+  <key>CFBundleVersion</key><string>__BUILD__</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>Label Studio uses Bluetooth to find and print to your Phomemo label printer.</string>
+  <key>NSBluetoothPeripheralUsageDescription</key>
+  <string>Label Studio uses Bluetooth to find and print to your Phomemo label printer.</string>
+</dict>
+</plist>
