@@ -16,6 +16,7 @@ internal static class Program
             int top = -1, bot = -1;
             for (int y = 0; y < rr.Height; y++)
                 if (rr.Packed.AsSpan(y * rr.BytesPerRow, rr.BytesPerRow).IndexOfAnyExcept((byte)0) >= 0) { if (top < 0) top = y; bot = y; }
+            using (var tf = Printing.LabelRenderer.ResolveTypeface(s.Bold)) Console.WriteLine($"font {tf.FamilyName}");
             Console.WriteLine($"height {rr.Height}: ink top margin {top}, bottom margin {rr.Height - 1 - bot}");
             return 0;
         }

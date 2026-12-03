@@ -77,8 +77,7 @@ public static class LabelRenderer
 
     private static void DrawText(SKCanvas canvas, LabelSettings s, SKRect area)
     {
-        using var typeface = SKTypeface.FromFamilyName("Helvetica", s.Bold ? SKFontStyle.Bold : SKFontStyle.Normal)
-                             ?? SKTypeface.Default;
+        using var typeface = ResolveTypeface(s.Bold);
         using var paint = new SKPaint { Color = SKColors.Black, IsAntialias = false };
 
         var logical = s.Text.Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
@@ -192,6 +191,25 @@ public static class LabelRenderer
             y += h;
             f.Dispose();
         }
+    }
+
+    /// <summary>Preferred label fonts in order. Helvetica on macOS, Arial on Windows, DejaVu Sans on Linux.</summary>
+    public static readonly string[] FontFamilies = ["Helvetica", "Arial", "Segoe UI", "DejaVu Sans"];
+
+    /// <summary>
+    /// First installed family from <see cref="FontFamilies"/>. Skia's FromFamilyName never returns null for a
+    /// missing family (it silently substitutes), so match on the family name it actually returned.
+    /// </summary>
+    public static SKTypeface ResolveTypeface(bool bold)
+    {
+        var style = bold ? SKFontStyle.Bold : SKFontStyle.Normal;
+        foreach (var family in FontFamilies)
+        {
+            var tf = SKFontManager.Default.MatchFamily(family, style);
+            if (tf is not null && string.Equals(tf.FamilyName, family, StringComparison.OrdinalIgnoreCase)) return tf;
+            tf?.Dispose();
+        }
+        return SKTypeface.FromFamilyName(null, style) ?? SKTypeface.Default;
     }
 
     private static List<string> Wrap(string text, SKFont font, float maxWidth)
