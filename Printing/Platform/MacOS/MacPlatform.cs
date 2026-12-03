@@ -16,7 +16,7 @@ internal sealed class LibUsbPrinting : IWiredPrinting
 {
     public IReadOnlyList<WiredPrinter> List()
     {
-        bool present = LibUsbTransport.IsPresent();
+        var present = LibUsbTransport.IsPresent();
         return [new WiredPrinter("usb", present ? "USB · PM241-BT" : "USB · not detected", present, present)];
     }
 

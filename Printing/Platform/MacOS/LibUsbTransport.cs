@@ -13,7 +13,8 @@ namespace PhomemoLabel.Printing.Platform.MacOS;
 [UnsupportedOSPlatform("windows")]
 internal sealed class LibUsbTransport : IPrinterTransport
 {
-    public const int Vid = 0x2E3C, Pid = 0x5750;
+    private const int Vid = 0x2E3C;
+    private const int Pid = 0x5750;
     public string Description => "USB (PM241-BT)";
 
     public static bool IsPresent()
@@ -39,12 +40,12 @@ internal sealed class LibUsbTransport : IPrinterTransport
         {
             var outEp = iface.Endpoints.First(e => (e.EndpointAddress & 0x80) == 0).EndpointAddress;
             var writer = dev.OpenEndpointWriter((WriteEndpointID)outEp);
-            int offset = 0;
+            var offset = 0;
             while (offset < data.Length)
             {
                 ct.ThrowIfCancellationRequested();
-                int chunk = Math.Min(4096, data.Length - offset);
-                var ec = writer.Write(data, offset, chunk, 5000, out int done);
+                var chunk = Math.Min(4096, data.Length - offset);
+                var ec = writer.Write(data, offset, chunk, 5000, out var done);
                 if (ec != Error.Success) throw new IOException($"USB write failed: {ec}");
                 offset += done;
             }

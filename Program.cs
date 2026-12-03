@@ -45,12 +45,14 @@ internal static class Program
             foreach (var p in platform.Wired.List()) Console.WriteLine($"  wired  {p.Label}{(p.Detected ? "  [label printer]" : "")}");
             return 0;
         }
-        if (args.Contains("--bt-scan"))
+
+        if (!args.Contains("--bt-scan"))
         {
-            foreach (var d in PrinterPlatform.Current.Bluetooth.ScanAsync().GetAwaiter().GetResult()) Console.WriteLine(d);
-            return 0;
+            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        
+        foreach (var d in PrinterPlatform.Current.Bluetooth.ScanAsync().GetAwaiter().GetResult()) Console.WriteLine(d);
+        return 0;
     }
 
     private static string? ArgAfter(string[] args, string flag)
@@ -65,9 +67,11 @@ internal static class Program
         var s = new Printing.LabelSettings { Text = "TOP-LEFT\nPM-241-BT\n50x30 mm", QrText = "https://example.com", Align = Printing.TextAlign.Left, FontSizePx = 36 };
         var job = Printing.Tspl.BuildJob(s, Printing.LabelRenderer.Render(s));
         try { await transport.SendAsync(job); Console.WriteLine($"Sent {job.Length} bytes via {transport.Description}."); return 0; }
-        catch (Exception ex) { Console.Error.WriteLine("FAILED: " + ex.Message); return 1; }
+        catch (Exception ex) { await Console.Error.WriteLineAsync("FAILED: " + ex.Message); return 1; }
     }
 
+    // Must stay public static: Avalonia's XAML previewer (Rider/VS designer) finds it by name via reflection.
+    // ReSharper disable once MemberCanBePrivate.Global
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
 }

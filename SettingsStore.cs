@@ -35,7 +35,7 @@ public static class SettingsStore
     public static AppState Load()
     {
         try { return JsonSerializer.Deserialize<AppState>(File.ReadAllText(PathFile)) ?? new(); }
-        catch { return new(); }
+        catch { return new AppState(); }
     }
 
     public static void Save(AppState s)

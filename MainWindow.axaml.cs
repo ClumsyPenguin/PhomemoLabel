@@ -1,5 +1,6 @@
 using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
@@ -46,8 +47,22 @@ public partial class MainWindow : Window
 
         TextInput.TextChanged += (_, _) => Changed();
         QrInput.TextChanged += (_, _) => Changed();
-        FontSlider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) { FontValue.Text = ((int)FontSlider.Value).ToString(); Changed(); } };
-        DensitySlider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) { DensityValue.Text = ((int)DensitySlider.Value).ToString(); Changed(); } };
+        FontSlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != RangeBase.ValueProperty)
+            {
+                return;
+            }
+            FontValue.Text = ((int)FontSlider.Value).ToString(); Changed();
+        };
+        DensitySlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != RangeBase.ValueProperty)
+            {
+                return;
+            }
+            DensityValue.Text = ((int)DensitySlider.Value).ToString(); Changed();
+        };
         WidthBox.ValueChanged += (_, _) => { SyncPresetFromSize(); Changed(); };
         HeightBox.ValueChanged += (_, _) => { SyncPresetFromSize(); Changed(); };
         GapBox.ValueChanged += (_, _) => Changed();
@@ -57,14 +72,20 @@ public partial class MainWindow : Window
         RotateCheck.IsCheckedChanged += (_, _) => Changed();
         EmphasizeCheck.IsCheckedChanged += (_, _) => Changed();
         FitCheck.IsCheckedChanged += (_, _) => { UpdateFitUi(); Changed(); };
-        ZoomSlider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) { ZoomValue.Text = $"{(int)ZoomSlider.Value}%"; Changed(); } };
-
+        ZoomSlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != RangeBase.ValueProperty)
+            {
+                return;
+            }
+            ZoomValue.Text = $"{(int)ZoomSlider.Value}%"; Changed();
+        };
         PresetBox.ItemsSource = Presets.Select(p => p.Name).Append(CustomPreset).ToList();
         PresetBox.SelectionChanged += (_, _) => ApplyPreset();
-
         foreach (var (btn, idx) in new[] { (AlignLeft, 0), (AlignCenter, 1), (AlignRight, 2) })
+        { 
             btn.Click += (_, _) => { SetAlign(idx); Changed(); };
-
+        }
         ConnectionBox.SelectionChanged += (_, _) => { UpdateStatusDot(); Changed(); };
         RefreshBtn.Click += (_, _) => RefreshUsb();
         ScanBtn.Click += async (_, _) => await ScanBluetoothAsync();
@@ -117,7 +138,10 @@ public partial class MainWindow : Window
 
     private void SaveState()
     {
-        if (_loading) return;
+        if (_loading)
+        {
+            return;
+        }
         var s = ReadSettings();
         _state.Text = s.Text; _state.QrText = s.QrText; _state.FontSize = s.FontSizePx;
         _state.Align = (int)s.Align; _state.Bold = s.Bold; _state.Rotate180 = s.Rotate180; _state.Emphasize = s.EmphasizeFirstLine; _state.Fit = s.FitToLabel; _state.Zoom = s.ZoomPercent;
@@ -154,7 +178,7 @@ public partial class MainWindow : Window
     /// <summary>Fit mode: zoom controls size, the manual font size slider is disabled (and vice versa).</summary>
     private void UpdateFitUi()
     {
-        bool fit = FitCheck.IsChecked == true;
+        var fit = FitCheck.IsChecked == true;
         ZoomSlider.IsEnabled = fit;
         FontSlider.IsEnabled = !fit;
     }
@@ -253,15 +277,17 @@ public partial class MainWindow : Window
             SetStatus($"Bluetooth printer {bt.Bt.Name} available, selected.", Severity.Ok);
         }
         else
+        {
             SetStatus("Bluetooth printer not reachable, using USB.", Severity.Warn);
+        }
     }
 
     private void UpdateStatusDot()
     {
-        string key = ConnectionBox.SelectedItem switch
+        var key = ConnectionBox.SelectedItem switch
         {
             Conn { Wired: { } w } => w.Detected ? "OkColor" : w.Available ? "WarnColor" : "ErrColor",
-            Conn { Bt: { Paired: true } } => "OkColor",
+            Conn { Bt.Paired: true } => "OkColor",
             Conn { Bt: not null } => "WarnColor",
             _ => "IdleColor",
         };
@@ -367,7 +393,7 @@ public partial class MainWindow : Window
             s.Text = row.Text; s.QrText = row.Qr; s.Copies = row.Copies;
             ms.Write(Tspl.BuildJob(s, LabelRenderer.Render(s)));
         }
-        int total = list.Sum(r => r.Copies);
+        var total = list.Sum(r => r.Copies);
         await SendAsync(transport, ms.ToArray(), $"Printing {list.Count} labels ({total} total) via {transport.Description}…", $"Batch sent: {total} labels.");
     }
 
@@ -418,7 +444,7 @@ public partial class MainWindow : Window
     private void SetStatus(string msg, Severity sev)
     {
         StatusText.Text = msg;
-        string? key = sev switch { Severity.Ok => "OkColor", Severity.Warn => "WarnColor", Severity.Error => "ErrColor", _ => null };
+        var key = sev switch { Severity.Ok => "OkColor", Severity.Warn => "WarnColor", Severity.Error => "ErrColor", _ => null };
         if (key is not null && this.TryFindResource(key, ActualThemeVariant, out var res) && res is Color col)
             StatusText.Foreground = new SolidColorBrush(col);
         else
