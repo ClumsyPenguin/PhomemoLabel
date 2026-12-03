@@ -27,7 +27,7 @@ jobs:
 
   # Also build on every main push so a broken main is noticed before a release.
   build-check:
-    if: needs.release-please.outputs.release_created != 'true'
+    if: ${{ !cancelled() && needs.release-please.outputs.release_created != 'true' }}
     needs: release-please
     strategy:
       fail-fast: false
