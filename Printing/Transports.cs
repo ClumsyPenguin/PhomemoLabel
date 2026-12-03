@@ -179,9 +179,13 @@ internal static class WinBluetooth
     private static async Task<InTheHand.Net.Sockets.BluetoothClient> ConnectAsync(string address, CancellationToken ct)
     {
         var cli = new InTheHand.Net.Sockets.BluetoothClient();
+        var addr = Parse(address);
         try
         {
-            var connect = cli.ConnectAsync(Parse(address), InTheHand.Net.Bluetooth.BluetoothService.SerialPort);
+            // Not cli.ConnectAsync: on Win32 it fails with SocketException "An invalid argument was supplied"
+            // (32feet 4.2.5), while the synchronous Connect works. Run it on the thread pool; on timeout the
+            // client is disposed, which aborts the pending connect.
+            var connect = Task.Run(() => cli.Connect(addr, InTheHand.Net.Bluetooth.BluetoothService.SerialPort), CancellationToken.None);
             await connect.WaitAsync(ConnectTimeout, ct);
             return cli;
         }

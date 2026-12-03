@@ -20,7 +20,14 @@ internal static class Program
             Console.WriteLine($"height {rr.Height}: ink top margin {top}, bottom margin {rr.Height - 1 - bot}");
             return 0;
         }
-        if (args.Contains("--print-test")) return PrintTestAsync().GetAwaiter().GetResult();
+        if (args.Contains("--print-test"))
+        {
+            var bi = Array.IndexOf(args, "--bt");
+            Printing.IPrinterTransport transport = bi >= 0 && bi + 1 < args.Length
+                ? new Printing.BluetoothTransport(args[bi + 1])
+                : new Printing.UsbTransport();
+            return PrintTestAsync(transport).GetAwaiter().GetResult();
+        }
         if (args.Contains("--bt-scan"))
         {
             foreach (var d in Printing.BluetoothTransport.ScanAsync().GetAwaiter().GetResult()) Console.WriteLine(d);
@@ -29,12 +36,12 @@ internal static class Program
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
-    /// <summary>Headless test: one label over USB, asymmetric so orientation is visible.</summary>
-    private static async Task<int> PrintTestAsync()
+    /// <summary>Headless test: one label (USB by default, or --bt ADDRESS), asymmetric so orientation is visible.</summary>
+    private static async Task<int> PrintTestAsync(Printing.IPrinterTransport transport)
     {
         var s = new Printing.LabelSettings { Text = "TOP-LEFT\nPM-241-BT\n50x30 mm", QrText = "https://example.com", Align = Printing.TextAlign.Left, FontSizePx = 36 };
         var job = Printing.Tspl.BuildJob(s, Printing.LabelRenderer.Render(s));
-        try { await new Printing.UsbTransport().SendAsync(job); Console.WriteLine($"Sent {job.Length} bytes."); return 0; }
+        try { await transport.SendAsync(job); Console.WriteLine($"Sent {job.Length} bytes via {transport.Description}."); return 0; }
         catch (Exception ex) { Console.Error.WriteLine("FAILED: " + ex.Message); return 1; }
     }
 
