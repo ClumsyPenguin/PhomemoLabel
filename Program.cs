@@ -21,6 +21,11 @@ internal static class Program
             return 0;
         }
         if (args.Contains("--print-test")) return PrintTestAsync().GetAwaiter().GetResult();
+        if (args.Contains("--bt-scan"))
+        {
+            foreach (var d in Printing.BluetoothTransport.ScanAsync().GetAwaiter().GetResult()) Console.WriteLine(d);
+            return 0;
+        }
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

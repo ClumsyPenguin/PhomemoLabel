@@ -70,8 +70,9 @@ public sealed record BtDevice(string Address, string Name, bool Paired)
 }
 
 /// <summary>
-/// Classic Bluetooth (RFCOMM/SPP) via the Swift helper "btbridge" next to the executable.
-/// .NET has no IOBluetooth binding, so the helper owns scan / pair / send.
+/// Classic Bluetooth (RFCOMM/SPP). macOS: the Swift helper "btbridge" next to the executable
+/// (.NET has no IOBluetooth binding). Windows: 32feet.NET (Win32 Bluetooth APIs), connecting
+/// straight to the printer's Serial Port service, so no virtual COM port is needed.
 /// </summary>
 public sealed class BluetoothTransport(string address) : IPrinterTransport
 {
@@ -80,6 +81,7 @@ public sealed class BluetoothTransport(string address) : IPrinterTransport
 
     public static async Task<List<BtDevice>> ScanAsync(CancellationToken ct = default)
     {
+        if (OperatingSystem.IsWindows()) return await WinBluetooth.ScanAsync(ct);
         var (code, stdout, stderr) = await RunAsync(["scan"], null, ct);
         if (code != 0) throw new IOException(stderr.Trim());
         var list = new List<BtDevice>();
@@ -94,18 +96,21 @@ public sealed class BluetoothTransport(string address) : IPrinterTransport
     /// <summary>True when the printer is paired and answers right now (powered on, in range).</summary>
     public static async Task<bool> IsAvailableAsync(string address, CancellationToken ct = default)
     {
+        if (OperatingSystem.IsWindows()) return await WinBluetooth.IsAvailableAsync(address, ct);
         try { var (code, _, _) = await RunAsync(["check", address], null, ct); return code == 0; }
         catch { return false; }
     }
 
     public static async Task PairAsync(string address, CancellationToken ct = default)
     {
+        if (OperatingSystem.IsWindows()) { await WinBluetooth.PairAsync(address, ct); return; }
         var (code, _, stderr) = await RunAsync(["pair", address], null, ct);
         if (code != 0) throw new IOException(stderr.Trim());
     }
 
     public async Task SendAsync(byte[] data, CancellationToken ct = default)
     {
+        if (OperatingSystem.IsWindows()) { await WinBluetooth.SendAsync(address, data, ct); return; }
         var (code, _, stderr) = await RunAsync(["send", address], data, ct);
         if (code != 0) throw new IOException(stderr.Trim());
     }
@@ -125,5 +130,71 @@ public sealed class BluetoothTransport(string address) : IPrinterTransport
         proc.StandardInput.Close();
         await proc.WaitForExitAsync(ct);
         return (proc.ExitCode, await outTask, await errTask);
+    }
+}
+
+/// <summary>Windows classic Bluetooth through 32feet.NET. Addresses use the same AA:BB:CC:DD:EE:FF form as macOS.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
+internal static class WinBluetooth
+{
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
+
+    public static Task<List<BtDevice>> ScanAsync(CancellationToken ct) => Task.Run(() =>
+    {
+        using var cli = new InTheHand.Net.Sockets.BluetoothClient();
+        // Inquiry finds discoverable devices; PairedDevices adds paired printers that are not discoverable right now.
+        var found = cli.DiscoverDevices().Concat(cli.PairedDevices);
+        return found
+            .GroupBy(d => d.DeviceAddress)
+            .Select(g => g.First())
+            .Select(d => new BtDevice(Format(d.DeviceAddress), string.IsNullOrWhiteSpace(d.DeviceName) ? "(unnamed)" : d.DeviceName, d.Authenticated))
+            .ToList();
+    }, ct);
+
+    public static Task PairAsync(string address, CancellationToken ct) => Task.Run(() =>
+    {
+        var addr = Parse(address);
+        // null PIN: let Windows use Secure Simple Pairing (or show its own PIN prompt).
+        if (!InTheHand.Net.Bluetooth.BluetoothSecurity.PairRequest(addr, null))
+            throw new IOException("Pairing failed. Is the printer on and not connected to another device?");
+    }, ct);
+
+    public static async Task<bool> IsAvailableAsync(string address, CancellationToken ct)
+    {
+        try { using var cli = await ConnectAsync(address, ct); return cli.Connected; }
+        catch { return false; }
+    }
+
+    public static async Task SendAsync(string address, byte[] data, CancellationToken ct)
+    {
+        using var cli = await ConnectAsync(address, ct);
+        var stream = cli.GetStream();
+        for (int offset = 0; offset < data.Length; offset += 4096)
+            await stream.WriteAsync(data.AsMemory(offset, Math.Min(4096, data.Length - offset)), ct);
+        await stream.FlushAsync(ct);
+        // Give the RFCOMM link time to drain before the socket closes; closing at once can cut off the job's tail.
+        await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+    }
+
+    private static async Task<InTheHand.Net.Sockets.BluetoothClient> ConnectAsync(string address, CancellationToken ct)
+    {
+        var cli = new InTheHand.Net.Sockets.BluetoothClient();
+        try
+        {
+            var connect = cli.ConnectAsync(Parse(address), InTheHand.Net.Bluetooth.BluetoothService.SerialPort);
+            await connect.WaitAsync(ConnectTimeout, ct);
+            return cli;
+        }
+        catch (TimeoutException) { cli.Dispose(); throw new IOException("Bluetooth printer did not answer (off or out of range?)."); }
+        catch { cli.Dispose(); throw; }
+    }
+
+    private static InTheHand.Net.BluetoothAddress Parse(string address) =>
+        InTheHand.Net.BluetoothAddress.Parse(address.Replace(":", "").Replace("-", ""));
+
+    private static string Format(InTheHand.Net.BluetoothAddress a)
+    {
+        var hex = a.ToUInt64().ToString("X12");
+        return string.Join(":", Enumerable.Range(0, 6).Select(i => hex.Substring(i * 2, 2)));
     }
 }

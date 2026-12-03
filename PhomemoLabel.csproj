@@ -21,6 +21,7 @@
     <PackageReference Include="Avalonia" Version="12.0.0" />
     <PackageReference Include="Avalonia.Desktop" Version="12.0.0" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.0" />
+    <PackageReference Include="InTheHand.Net.Bluetooth" Version="4.2.5" />
     <PackageReference Include="LibUsbDotNet" Version="3.0.224" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
