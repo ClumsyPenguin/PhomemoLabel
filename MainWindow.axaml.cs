@@ -224,7 +224,10 @@ public partial class MainWindow : Window
         {
             var s = ReadSettings();
             var raster = LabelRenderer.Render(s);
-            PreviewImage.Source = new Bitmap(new MemoryStream(raster.PreviewPng));
+            // Bitmap wraps native (unmanaged) memory; dispose the previous one or every refresh leaks it.
+            var old = PreviewImage.Source as IDisposable;
+            using (var png = new MemoryStream(raster.PreviewPng)) PreviewImage.Source = new Bitmap(png);
+            old?.Dispose();
             PreviewImage.Width = raster.Width;
             PreviewImage.Height = raster.Height;
             PreviewInfo.Text = $"{s.WidthMm:0.#} × {s.HeightMm:0.#} mm  ·  {raster.Width} × {raster.Height} dots";
